@@ -102,6 +102,8 @@ EVALUATE = """async()=>{
   out.track_default=getComputedStyle(q(mk({rings:['sensor.p']}),'.track')[0]).stroke!=='none';
   const tr=mk({rings:['sensor.p']});const nt=mk({transparent:false,rings:['sensor.p']});
   out.transparent=[q(tr,'ha-card')[0].getAttribute('style')||'',tr.shadowRoot.innerHTML.includes('background:transparent')];
+  out.transparent_css=['background:transparent','box-shadow:none','border:none','backdrop-filter:none','-webkit-backdrop-filter:none'].map(x=>tr.shadowRoot.innerHTML.includes(x));
+  out.opaque_css=['box-shadow:none','backdrop-filter:none'].map(x=>nt.shadowRoot.innerHTML.includes(x));
   out.opaque=[nt.shadowRoot.innerHTML.includes('background:transparent'),nt.shadowRoot.innerHTML.includes('--ring-card-background')];
   const wh=mk({width:'70%',height:120,rings:['sensor.p','sensor.f','sensor.t']});
   out.wh=[getComputedStyle(wh).width,Math.round(rect(wh).width),Math.round(rect(wh).height),getComputedStyle(q(wh,'ha-card')[0]).overflow];
@@ -230,6 +232,8 @@ async def main():
     t("track color", o["track"], "var(--rc-track)")
     t("track follows the theme variable and has a default", [o["track_color"], o["track_default"]], ["rgb(1, 2, 3)", True])
     t("transparent by default", o["transparent"][1], True)
+    t("transparent: true removes background, shadow, border and backdrop filter", o["transparent_css"], [True] * 5)
+    t("transparent: false leaves the shadow and backdrop filter alone", o["opaque_css"], [False, False])
     t("transparent: false is the normal card", o["opaque"], [False, True])
     t("width and height", o["wh"], ["294px", 294, 120, "hidden"])
     t("width as a number", o["wh_num"], 200)

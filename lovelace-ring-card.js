@@ -231,7 +231,7 @@ class RingCard extends HTMLElement {
       .join("");
     const size = (v, prop) => (v ? `${prop}:${v};` : "");
     const chrome = c.transparent
-      ? "background:transparent;box-shadow:none;border:none;"
+      ? "background:transparent;box-shadow:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;"
       : "background:var(--ring-card-background, var(--ha-card-background, var(--card-background-color)));";
     this.shadowRoot.innerHTML = `
       <style>

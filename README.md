@@ -46,7 +46,7 @@ Card options. A ring can set the ones marked *.
 | `layout` | `vertical` | `vertical` or `horizontal`: how several rings sit. |
 | `width` | full width | A number of pixels or a CSS length such as `70%`. Never wider than the space the card is in. |
 | `height` | follows the rings | A number of pixels or a CSS length. The card is exactly that tall and anything that does not fit is clipped, never scrolled. |
-| `transparent` | `true` | No card background, shadow or border. `false` gives the normal card. |
+| `transparent` | `true` | No card background, shadow, border or backdrop filter (so a glass theme does not blur or tint behind it). `false` gives the normal card. |
 | `size` | `56` | Ring diameter in pixels. |
 | `ring_width` | `4` | Ring thickness in pixels. |
 | `sweep` * | `360` | Degrees of the ring. Less than 360 is an open ring; `270` leaves a gap at the bottom. |
