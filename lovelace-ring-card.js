@@ -103,9 +103,12 @@ class RingCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
   }
 
+  /* The card picker previews the card with one numeric sensor, preferring one in %. */
   static getStubConfig(hass) {
-    const id = hass && Object.keys(hass.states).find((e) => e.startsWith("sensor.") && Number.isFinite(Number(hass.states[e].state)));
-    return { rings: [{ entity: id || "sensor.example" }] };
+    const states = (hass && hass.states) || {};
+    const numeric = Object.keys(states).filter((e) => e.startsWith("sensor.") && Number.isFinite(Number(states[e].state)));
+    const pct = numeric.find((e) => states[e].attributes && states[e].attributes.unit_of_measurement === "%");
+    return { rings: [{ entity: pct || numeric[0] || "sensor.example" }] };
   }
 
   static getConfigElement() {
@@ -348,58 +351,108 @@ class RingCard extends HTMLElement {
 }
 
 // -------------------------------------------------------------------- editor
+const pick = (name, values, labelOf) => ({
+  name,
+  selector: { select: { mode: "dropdown", options: values.map((v) => ({ value: v, label: labelOf ? labelOf(v) : v[0].toUpperCase() + v.slice(1) })) } },
+});
+const degrees = (name, min, max) => ({ name, selector: { number: { min, max, mode: "box", unit_of_measurement: "°" } } });
+const group = (name, title, icon, schema) => ({ type: "expandable", name, title, icon, flatten: true, schema });
+
+/* Card options sit above the tabs, in collapsible groups. */
 const CARD_SCHEMA = [
-  {
-    type: "grid",
-    name: "",
-    schema: [
-      { name: "layout", selector: { select: { mode: "dropdown", options: LAYOUTS.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
-      { name: "transparent", selector: { boolean: {} } },
-      { name: "width", selector: { text: {} } },
-      { name: "height", selector: { text: {} } },
-      { name: "size", selector: { number: { min: 16, max: 400, mode: "box", unit_of_measurement: "px" } } },
-      { name: "ring_width", selector: { number: { min: 1, max: 100, mode: "box", unit_of_measurement: "px" } } },
-      { name: "sweep", selector: { number: { min: 10, max: 360, mode: "box", unit_of_measurement: "°" } } },
-      { name: "zero", selector: { number: { min: -360, max: 360, mode: "box", unit_of_measurement: "°" } } },
-    ],
-  },
-  { name: "terminator", selector: { select: { mode: "dropdown", options: TERMINATORS.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
-  { name: "text_position", selector: { select: { mode: "dropdown", options: TEXT_POSITIONS.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
-  { name: "icon_position", selector: { select: { mode: "dropdown", options: ICON_POSITIONS.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
-  { name: "value", selector: { select: { mode: "dropdown", options: VALUE_MODES.map((v) => ({ value: v, label: v.replace("_", " ").replace(/^\w/, (m) => m.toUpperCase()) })) } } },
-  { name: "inside", selector: { select: { mode: "dropdown", options: INSIDE_MODES.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
+  group("layout_group", "Layout", "mdi:view-dashboard-outline", [
+    pick("layout", LAYOUTS),
+    { name: "transparent", selector: { boolean: {} } },
+    { name: "width", selector: { text: {} } },
+    { name: "height", selector: { text: {} } },
+  ]),
+  group("rings_group", "Rings", "mdi:circle-outline", [
+    { name: "size", selector: { number: { min: 16, max: 400, mode: "box", unit_of_measurement: "px" } } },
+    { name: "ring_width", selector: { number: { min: 1, max: 100, mode: "box", unit_of_measurement: "px" } } },
+    degrees("sweep", 10, 360),
+    degrees("zero", -360, 360),
+    pick("terminator", TERMINATORS),
+    { name: "color", selector: { text: {} } },
+  ]),
+  group("text_group", "Text", "mdi:format-text", [
+    pick("text_position", TEXT_POSITIONS),
+    pick("icon_position", ICON_POSITIONS),
+    pick("value", VALUE_MODES, (v) => v.replace("_", " ").replace(/^\w/, (m) => m.toUpperCase())),
+    pick("inside", INSIDE_MODES),
+  ]),
+  group("interactions_group", "Interactions", "mdi:gesture-tap", [{ name: "tap_action", selector: { ui_action: {} } }]),
 ];
 
+/* The ring on the selected tab. */
 const RING_SCHEMA = [
   { name: "entity", required: true, selector: { entity: { domain: ["sensor", "input_number", "number"] } } },
   { name: "name", selector: { text: {} } },
   { name: "icon", selector: { icon: {} } },
-  {
-    type: "grid",
-    name: "",
-    schema: [
-      { name: "min", selector: { number: { mode: "box" } } },
-      { name: "max", selector: { number: { mode: "box" } } },
-      { name: "unit", selector: { text: {} } },
-      { name: "decimals", selector: { number: { min: 0, max: 6, step: 1, mode: "box" } } },
-      { name: "color", selector: { text: {} } },
-      { name: "sweep", selector: { number: { min: 10, max: 360, mode: "box", unit_of_measurement: "°" } } },
-      { name: "zero", selector: { number: { min: -360, max: 360, mode: "box", unit_of_measurement: "°" } } },
-    ],
-  },
-  { name: "terminator", selector: { select: { mode: "dropdown", options: TERMINATORS.map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
-  { name: "tap_action", selector: { ui_action: {} } },
+  group("scale_group", "Scale", "mdi:ruler", [
+    { name: "min", selector: { number: { mode: "box" } } },
+    { name: "max", selector: { number: { mode: "box" } } },
+    { name: "unit", selector: { text: {} } },
+    { name: "decimals", selector: { number: { min: 0, max: 6, step: 1, mode: "box" } } },
+  ]),
+  group("appearance_group", "Appearance", "mdi:palette-outline", [
+    { name: "color", selector: { text: {} } },
+    degrees("sweep", 10, 360),
+    degrees("zero", -360, 360),
+    pick("terminator", TERMINATORS),
+  ]),
+  group("interactions_group", "Interactions", "mdi:gesture-tap", [{ name: "tap_action", selector: { ui_action: {} } }]),
 ];
 
 const LABELS = {
+  entity: "Entity",
   ring_width: "Ring width",
   text_position: "Text position",
   icon_position: "Icon position",
   zero: "Zero point (degrees from the top)",
   sweep: "Sweep (degrees)",
   tap_action: "Tap action",
+  ring_color: "Ring color",
+  inside: "Inside the ring",
+  value: "Value",
+  decimals: "Decimals",
+  min: "Minimum (empty ring)",
+  max: "Maximum (full ring)",
+  unit: "Unit",
+  transparent: "No card background",
 };
 const label = (s) => LABELS[s.name] || (s.name || "").replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase());
+
+const CARD_HELP = {
+  layout: "How several rings sit. Default: vertical.",
+  transparent: "On removes the card background, shadow and border. Default: on.",
+  width: "Pixels or a CSS length such as 70%. Default: full width.",
+  height: "Pixels or a CSS length. The card is exactly that tall and anything that does not fit is clipped. Default: follows the rings.",
+  size: "Ring diameter in pixels. Default: 56.",
+  ring_width: "Ring thickness in pixels. Default: 4.",
+  sweep: "Degrees of the ring. Less than 360 is an open ring, for example 270. Default: 360.",
+  zero: "Where the ring starts, in degrees clockwise from the top. Default: the top, or a gap at the bottom for an open ring.",
+  terminator: "The end of the arc. Default: round.",
+  color: "Any CSS color. Default: the theme's ring color.",
+  text_position: "Where the text sits next to the ring. Default: left.",
+  icon_position: "Beside the label, above it, inside the ring or none. A ring shows an icon only when it has one. Default: label.",
+  value: "Under the label, in the ring with the unit, or none. Default: with label.",
+  inside: "What sits in the ring: the unit, the icon or nothing. With Value in the ring, the value is shown instead. Default: unit.",
+  tap_action: "What tapping a ring does. Default: more info of its entity. None makes it not clickable.",
+};
+const RING_HELP = {
+  entity: "A sensor, number or input number.",
+  name: "The label. Empty uses the entity's name. To hide the label, set name to an empty string in YAML.",
+  icon: "An mdi: icon.",
+  min: "The value at an empty ring. Default: 0.",
+  max: "The value at a full ring. Default: 100.",
+  unit: "Replaces the entity's unit. To show none, set unit to an empty string in YAML.",
+  decimals: "Digits after the point. Default: the entity's display precision.",
+  color: "Any CSS color. Empty uses the card's color.",
+  sweep: "Overrides the card setting for this ring. Empty uses the card's.",
+  zero: "Overrides the card setting for this ring. Empty uses the card's.",
+  terminator: "Overrides the card setting for this ring. Empty uses the card's.",
+  tap_action: "Overrides the card setting for this ring. Empty uses the card's.",
+};
 
 function clean(obj) {
   const out = {};
@@ -414,6 +467,7 @@ class RingCardEditor extends HTMLElement {
   constructor() {
     super();
     this._built = false;
+    this._selected = 0;
   }
 
   setConfig(config) {
@@ -440,22 +494,39 @@ class RingCardEditor extends HTMLElement {
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 
+  /* Write a new ring list, dropping the single-ring shortcut. */
+  _setRings(rings, select) {
+    const { entity, ...rest } = this._config;
+    if (select !== undefined) this._selected = select;
+    this._emit({ ...rest, rings });
+    this._refresh();
+  }
+
   _build() {
     this._built = true;
     this.innerHTML = `
       <style>
-        ring-card-editor ha-form{display:block;margin-bottom:12px}
-        ring-card-editor h3{margin:16px 0 8px;font-size:14px;font-weight:500;color:var(--primary-text-color)}
-        ring-card-editor .ring{border:1px solid var(--divider-color);border-radius:8px;padding:12px;margin-bottom:12px}
-        ring-card-editor .bar{display:flex;gap:8px;margin:8px 0}
-        ring-card-editor button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);cursor:pointer}
+        ring-card-editor ha-form{display:block}
+        ring-card-editor ha-form.card{margin-bottom:12px}
+        ring-card-editor .tabs{display:flex;align-items:center;border-bottom:1px solid var(--divider-color);overflow-x:auto}
+        ring-card-editor .tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--secondary-text-color);font:inherit;font-weight:500;padding:12px 16px;cursor:pointer;flex:0 0 auto}
+        ring-card-editor .tab.active{color:var(--primary-color);border-bottom-color:var(--primary-color)}
+        ring-card-editor .tab.add{margin-left:auto;padding:8px 12px}
+        ring-card-editor .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:8px 0;color:var(--secondary-text-color)}
+        ring-card-editor .iconbtn{appearance:none;background:none;border:0;border-radius:50%;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}
+        ring-card-editor .iconbtn:hover{background:var(--secondary-background-color)}
+        ring-card-editor .iconbtn[disabled]{opacity:.35;cursor:default;pointer-events:none}
+        ring-card-editor .empty{color:var(--secondary-text-color);padding:12px 0}
+        ring-card-editor [hidden]{display:none!important}
       </style>
       <ha-form class="card"></ha-form>
-      <h3>Rings</h3>
-      <div class="list"></div>
-      <div class="bar"><button class="add">Add a ring</button></div>`;
+      <div class="tabs"></div>
+      <div class="toolbar"></div>
+      <div class="empty" hidden>No rings yet. Use the plus tab to add one.</div>
+      <ha-form class="ring"></ha-form>`;
     const form = this.querySelector("ha-form.card");
     form.computeLabel = label;
+    form.computeHelper = (s) => CARD_HELP[s.name];
     form.schema = CARD_SCHEMA;
     form.addEventListener("value-changed", (e) => {
       e.stopPropagation();
@@ -464,12 +535,16 @@ class RingCardEditor extends HTMLElement {
       else if (this._config.entity !== undefined) next.entity = this._config.entity;
       this._emit(next);
     });
-    this.querySelector(".add").addEventListener("click", () => {
-      const rings = this._rings();
-      rings.push({ entity: "" });
-      const { entity, ...rest } = this._config;
-      this._emit({ ...rest, rings });
-      this._refresh();
+    const ring = this.querySelector("ha-form.ring");
+    ring.computeLabel = label;
+    ring.computeHelper = (s) => RING_HELP[s.name];
+    ring.schema = RING_SCHEMA;
+    ring.addEventListener("value-changed", (e) => {
+      e.stopPropagation();
+      const cur = this._rings();
+      cur[this._selected] = clean({ ...e.detail.value });
+      const { entity: _e, ...others } = this._config;
+      this._emit({ ...others, rings: cur });
     });
   }
 
@@ -478,45 +553,64 @@ class RingCardEditor extends HTMLElement {
     const { rings, entity, ...rest } = this._config;
     form.data = rest;
     if (this._hass) form.hass = this._hass;
-    const list = this.querySelector(".list");
     const rs = this._rings();
-    // Rebuild the list only when the number of rings changes, so typing keeps its focus.
-    if (list.children.length !== rs.length) {
-      list.innerHTML = "";
-      rs.forEach((_, i) => {
-        const box = document.createElement("div");
-        box.className = "ring";
-        const f = document.createElement("ha-form");
-        f.computeLabel = label;
-        f.schema = RING_SCHEMA;
-        f.addEventListener("value-changed", (e) => {
-          e.stopPropagation();
-          const cur = this._rings();
-          cur[i] = clean({ ...e.detail.value });
-          const { entity: _e, ...others } = this._config;
-          this._emit({ ...others, rings: cur });
-        });
-        const bar = document.createElement("div");
-        bar.className = "bar";
-        const rm = document.createElement("button");
-        rm.textContent = "Remove this ring";
-        rm.addEventListener("click", () => {
-          const cur = this._rings();
-          cur.splice(i, 1);
-          const { entity: _e, ...others } = this._config;
-          this._emit({ ...others, rings: cur });
-          this._refresh();
-        });
-        bar.appendChild(rm);
-        box.append(f, bar);
-        list.appendChild(box);
+    if (this._selected >= rs.length) this._selected = Math.max(0, rs.length - 1);
+    const sel = this._selected;
+
+    const tabs = this.querySelector(".tabs");
+    tabs.innerHTML = "";
+    rs.forEach((_, i) => {
+      const b = document.createElement("button");
+      b.className = `tab${i === sel ? " active" : ""}`;
+      b.textContent = String(i + 1);
+      b.addEventListener("click", () => {
+        this._selected = i;
+        this._refresh();
       });
-    }
-    [...list.children].forEach((box, i) => {
-      const f = box.querySelector("ha-form");
-      f.data = rs[i] || {};
-      if (this._hass) f.hass = this._hass;
+      tabs.appendChild(b);
     });
+    const add = document.createElement("button");
+    add.className = "tab add";
+    add.title = "Add a ring";
+    add.innerHTML = '<ha-icon icon="mdi:plus"></ha-icon>';
+    add.addEventListener("click", () => this._setRings(rs.concat([{ entity: "" }]), rs.length));
+    tabs.appendChild(add);
+
+    const bar = this.querySelector(".toolbar");
+    bar.innerHTML = "";
+    const ringForm = this.querySelector("ha-form.ring");
+    ringForm.hidden = !rs.length;
+    bar.hidden = !rs.length;
+    this.querySelector(".empty").hidden = !!rs.length;
+    if (!rs.length) return;
+    const btn = (icon, title, cls, action, disabled) => {
+      const b = document.createElement("button");
+      b.className = `iconbtn ${cls}`;
+      b.title = title;
+      b.disabled = !!disabled;
+      b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>`;
+      b.addEventListener("click", action);
+      bar.appendChild(b);
+    };
+    const swap = (to) => {
+      const cur = rs.slice();
+      [cur[sel], cur[to]] = [cur[to], cur[sel]];
+      this._setRings(cur, to);
+    };
+    btn("mdi:arrow-left", "Move before", "prev", () => swap(sel - 1), sel === 0);
+    btn("mdi:arrow-right", "Move after", "next", () => swap(sel + 1), sel === rs.length - 1);
+    btn("mdi:content-copy", "Duplicate", "copy", () => {
+      const cur = rs.slice();
+      cur.splice(sel + 1, 0, { ...rs[sel] });
+      this._setRings(cur, sel + 1);
+    });
+    btn("mdi:delete", "Delete", "delete", () => {
+      const cur = rs.slice();
+      cur.splice(sel, 1);
+      this._setRings(cur, Math.max(0, sel - 1));
+    });
+    ringForm.data = rs[sel] || {};
+    if (this._hass) ringForm.hass = this._hass;
   }
 }
 
@@ -528,4 +622,5 @@ window.customCards.push({
   type: "ring-card",
   name: "Ring Card",
   description: "One or more rings showing a sensor against a min and a max, with a label and a large value.",
+  preview: true,
 });

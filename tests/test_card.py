@@ -139,22 +139,40 @@ EVALUATE = """async()=>{
   out.error_text=err({entity:'sensor.p',width:'abc'});
 
   // editor
-  const mkEd=(cfg)=>{const ed=document.createElement('ring-card-editor');document.body.appendChild(ed);const got=[];ed.addEventListener('config-changed',v=>got.push(v.detail.config));ed.hass={};ed.setConfig(cfg);return {ed,got,card:ed.querySelector('ha-form.card'),rings:()=>[...ed.querySelectorAll('.list ha-form')]}};
+  const mkEd=(cfg)=>{const ed=document.createElement('ring-card-editor');document.body.appendChild(ed);const got=[];ed.addEventListener('config-changed',v=>got.push(v.detail.config));ed.hass={};ed.setConfig(cfg);
+    const m={ed,got,card:ed.querySelector('ha-form.card'),ring:ed.querySelector('ha-form.ring'),tabs:()=>[...ed.querySelectorAll('.tab:not(.add)')].map(b=>b.textContent),active:()=>ed.querySelector('.tab.active')&&ed.querySelector('.tab.active').textContent,
+      fire:(f,v)=>f.dispatchEvent(new CustomEvent('value-changed',{detail:{value:v}})),last:()=>got[got.length-1],click:(sel)=>ed.querySelector(sel).click()};return m};
+  const names=(sch)=>sch.flatMap(i=>i.schema?names(i.schema):[i.name]);
+  const groups=(sch)=>sch.filter(i=>i.type==='expandable').map(i=>[i.name,i.title,i.flatten===true,names(i.schema)]);
   out.ed_registered=!!customElements.get('ring-card-editor');
-  out.ed_card=(()=>{const m=mkEd({layout:'horizontal',rings:['sensor.p']});return [m.card.schema.flatMap(s=>s.schema?s.schema.map(f=>f.name):[s.name]),m.card.data,m.rings().length,m.rings()[0].data,m.rings()[0].schema.flatMap(s=>s.schema?s.schema.map(f=>f.name):[s.name]),m.card.computeLabel({name:'ring_width'}),m.card.computeLabel({name:'zero'}),m.card.computeLabel({name:'transparent'})]})();
-  out.ed_entity_shortcut=(()=>{const m=mkEd({entity:'sensor.p'});return [m.rings().length,m.rings()[0].data]})();
-  out.ed_card_change=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}],layout:'vertical'});m.card.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{layout:'horizontal',size:70,width:'',zero:undefined}}}));return m.got.at(-1)})();
-  out.ed_card_keeps_entity=(()=>{const m=mkEd({entity:'sensor.p'});m.card.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{transparent:false}}}));return m.got.at(-1)})();
-  out.ed_ring_change=(()=>{const m=mkEd({layout:'horizontal',rings:[{entity:'sensor.p'},{entity:'sensor.f'}]});m.rings()[1].dispatchEvent(new CustomEvent('value-changed',{detail:{value:{entity:'sensor.f',name:'Flow',min:'',max:20,icon:null}}}));return m.got.at(-1)})();
-  out.ed_ring_from_entity=(()=>{const m=mkEd({entity:'sensor.p',layout:'horizontal'});m.rings()[0].dispatchEvent(new CustomEvent('value-changed',{detail:{value:{entity:'sensor.p',name:'P'}}}));return m.got.at(-1)})();
-  out.ed_add=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});m.ed.querySelector('.add').click();return [m.got.at(-1),m.rings().length]})();
-  out.ed_add_from_entity=(()=>{const m=mkEd({entity:'sensor.p',layout:'horizontal'});m.ed.querySelector('.add').click();return [m.got.at(-1),m.rings().length]})();
-  out.ed_add_empty=(()=>{const m=mkEd({});m.ed.querySelector('.add').click();return [m.got.at(-1),m.rings().length]})();
-  out.ed_remove=(()=>{const m=mkEd({rings:[{entity:'sensor.p'},{entity:'sensor.f'}]});m.ed.querySelectorAll('.ring button')[0].click();return [m.got.at(-1),m.rings().length,m.rings()[0].data]})();
-  out.ed_hass=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});m.ed.hass={x:1};return [m.rings()[0].hass,m.card.hass]})();
-  out.ed_keeps_forms=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});const f=m.rings()[0];m.ed.setConfig({rings:[{entity:'sensor.p',name:'x'}]});return [m.rings()[0]===f,m.rings()[0].data]})();
-  out.ed_stub=(()=>{const m=mkEd(undefined);return m.rings().length})();
   out.ed_via_card=!!document.createElement('ring-card').constructor.getConfigElement().setConfig;
+  {const m=mkEd({layout:'horizontal',rings:['sensor.p',{entity:'sensor.f',name:'Flow'}]});
+   out.ed_card_groups=groups(m.card.schema);out.ed_ring_groups=groups(m.ring.schema);out.ed_ring_top=m.ring.schema.filter(i=>i.type!=='expandable').map(i=>i.name);
+   out.ed_card_data=m.card.data;out.ed_tabs=m.tabs();out.ed_ring_data=m.ring.data;
+   out.ed_labels=['entity','ring_width','zero','transparent','ring_group'].map(n=>m.card.computeLabel({name:n}));
+   out.ed_help=[m.card.computeHelper({name:'size'})!==undefined,m.ring.computeHelper({name:'max'})!==undefined,m.card.computeHelper({name:'entity'})===undefined,m.ring.computeHelper({name:'sweep'})!==m.card.computeHelper({name:'sweep'})];
+   m.click('.tabs .tab:nth-child(2)');out.ed_second=[m.active(),m.ring.data];}
+  out.ed_entity_shortcut=(()=>{const m=mkEd({entity:'sensor.p'});return [m.tabs(),m.ring.data]})();
+  out.ed_card_change=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}],layout:'vertical'});m.fire(m.card,{layout:'horizontal',size:70,width:'',zero:undefined});return m.last()})();
+  out.ed_card_keeps_entity=(()=>{const m=mkEd({entity:'sensor.p'});m.fire(m.card,{transparent:false});return m.last()})();
+  out.ed_card_keeps_unknown=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}],color:'red',size:60});m.fire(m.card,{...m.card.data,size:70});return m.last()})();
+  out.ed_ring_change=(()=>{const m=mkEd({layout:'horizontal',rings:[{entity:'sensor.p'},{entity:'sensor.f'}]});m.click('.tabs .tab:nth-child(2)');m.fire(m.ring,{entity:'sensor.f',name:'Flow',min:'',max:20,icon:null});return m.last()})();
+  out.ed_ring_from_entity=(()=>{const m=mkEd({entity:'sensor.p',layout:'horizontal'});m.fire(m.ring,{entity:'sensor.p',name:'P'});return m.last()})();
+  out.ed_add=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});m.click('.tab.add');return [m.last(),m.tabs(),m.active(),m.ring.data]})();
+  out.ed_add_from_entity=(()=>{const m=mkEd({entity:'sensor.p',layout:'horizontal'});m.click('.tab.add');return [m.last(),m.tabs()]})();
+  out.ed_add_empty=(()=>{const m=mkEd({});const before=[m.ring.hidden,m.ed.querySelector('.empty').hidden];m.click('.tab.add');return [before,m.last(),m.tabs(),m.ring.hidden]})();
+  out.ed_delete=(()=>{const m=mkEd({rings:[{entity:'sensor.p'},{entity:'sensor.f'},{entity:'sensor.g'}]});m.click('.tabs .tab:nth-child(2)');m.click('.toolbar .delete');return [m.last(),m.tabs(),m.active(),m.ring.data]})();
+  out.ed_delete_last=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});m.click('.toolbar .delete');return [m.last(),m.tabs(),m.ring.hidden]})();
+  out.ed_move=(()=>{const m=mkEd({rings:[{entity:'sensor.p'},{entity:'sensor.f'},{entity:'sensor.g'}]});m.click('.tabs .tab:nth-child(2)');m.click('.toolbar .prev');const a=[m.last().rings.map(r=>r.entity),m.active()];m.click('.toolbar .next');m.click('.toolbar .next');return [a,m.last().rings.map(r=>r.entity),m.active()]})();
+  out.ed_move_ends=(()=>{const m=mkEd({rings:[{entity:'sensor.p'},{entity:'sensor.f'}]});const first=[m.ed.querySelector('.prev').disabled,m.ed.querySelector('.next').disabled];m.click('.tabs .tab:nth-child(2)');return [first,[m.ed.querySelector('.prev').disabled,m.ed.querySelector('.next').disabled]]})();
+  out.ed_copy=(()=>{const m=mkEd({rings:[{entity:'sensor.p',name:'A'},{entity:'sensor.f'}]});m.click('.toolbar .copy');return [m.last().rings,m.active()]})();
+  out.ed_hass=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});m.ed.hass={x:1};return [m.ring.hass,m.card.hass]})();
+  out.ed_keeps_form=(()=>{const m=mkEd({rings:[{entity:'sensor.p'}]});const f=m.ring;m.ed.setConfig({rings:[{entity:'sensor.p',name:'x'}]});return [m.ed.querySelector('ha-form.ring')===f,f.data]})();
+  out.ed_stub=(()=>{const m=mkEd(undefined);return [m.tabs(),m.ring.hidden]})();
+  out.ed_clamp=(()=>{const m=mkEd({rings:[{entity:'a.b'},{entity:'c.d'}]});m.click('.tabs .tab:nth-child(2)');m.ed.setConfig({rings:[{entity:'a.b'}]});return [m.active(),m.ring.data]})();
+  out.preview=(window.customCards.find(c=>c.type==='ring-card')||{}).preview;
+  {const G=customElements.get('ring-card').getStubConfig;const S=(state,u)=>({state:String(state),attributes:u?{unit_of_measurement:u}:{}});
+   out.stubs={pct:G({states:{'sensor.a':S(5,'W'),'sensor.b':S(40,'%'),'sensor.c':S(50,'%')}}),num:G({states:{'sensor.t':S('on'),'sensor.a':S(5,'W')}}),none:G({states:{'sensor.t':S('on')}}),nohass:G()};}
   return out;
 }"""
 
@@ -249,37 +267,50 @@ async def main():
     t("an empty name hides the label", o["name_empty"], "none")
     t("a missing entity shows its id and dashes", o["missing_entity"], ["sensor.nope", "--"])
     t("card and grid sizes", o["sizes"], [3, {"columns": 6, "min_columns": 2, "rows": "auto"}, 1])
-    t("stub config", o["stub"], [{"rings": [{"entity": "sensor.p"}]}, {"rings": [{"entity": "sensor.example"}]}])
+    t("stub config prefers a sensor in %", o["stub"], [{"rings": [{"entity": "sensor.big"}]}, {"rings": [{"entity": "sensor.example"}]}])
     t("registered", o["registered"], True)
     t("config errors", o["errors"], ["error"] * 30)
     t("valid configs", o["valid"], ["no error"] * 6)
     t("size error message", o["error_text"], "ring-card: 'width' must be a number of pixels or a CSS length such as 120, \"50%\" or \"calc(100% - 20px)\".")
     t("editor registered", o["ed_registered"], True)
-    t(
-        "editor: card and ring fields",
-        [o["ed_card"][0], o["ed_card"][1], o["ed_card"][2], o["ed_card"][3], o["ed_card"][4]],
-        [
-            ["layout", "transparent", "width", "height", "size", "ring_width", "sweep", "zero", "terminator", "text_position", "icon_position", "value", "inside"],
-            {"layout": "horizontal"},
-            1,
-            {"entity": "sensor.p"},
-            ["entity", "name", "icon", "min", "max", "unit", "decimals", "color", "sweep", "zero", "terminator", "tap_action"],
-        ],
-    )
-    t("editor labels", o["ed_card"][5:], ["Ring width", "Zero point (degrees from the top)", "Transparent"])
-    t("editor: a top-level entity is shown as one ring", o["ed_entity_shortcut"], [1, {"entity": "sensor.p"}])
-    t("editor: card change keeps the rings, drops empties", o["ed_card_change"], {"layout": "horizontal", "size": 70, "rings": [{"entity": "sensor.p"}]})
-    t("editor: card change keeps a top-level entity", o["ed_card_keeps_entity"], {"transparent": False, "entity": "sensor.p"})
-    t("editor: ring change, empties dropped", o["ed_ring_change"], {"layout": "horizontal", "rings": [{"entity": "sensor.p"}, {"entity": "sensor.f", "name": "Flow", "max": 20}]})
-    t("editor: editing the entity shortcut turns it into rings", o["ed_ring_from_entity"], {"layout": "horizontal", "rings": [{"entity": "sensor.p", "name": "P"}]})
-    t("editor: add a ring", o["ed_add"], [{"rings": [{"entity": "sensor.p"}, {"entity": ""}]}, 2])
-    t("editor: add from the entity shortcut", o["ed_add_from_entity"], [{"layout": "horizontal", "rings": [{"entity": "sensor.p"}, {"entity": ""}]}, 2])
-    t("editor: add to an empty card", o["ed_add_empty"], [{"rings": [{"entity": ""}]}, 1])
-    t("editor: remove a ring", o["ed_remove"], [{"rings": [{"entity": "sensor.f"}]}, 1, {"entity": "sensor.f"}])
-    t("editor: hass reaches every form", o["ed_hass"], [{"x": 1}, {"x": 1}])
-    t("editor: an update keeps the form and refreshes its data", o["ed_keeps_forms"], [True, {"entity": "sensor.p", "name": "x"}])
-    t("editor: no config, no rings", o["ed_stub"], 0)
     t("editor element comes from the card", o["ed_via_card"], True)
+    t("card options sit in collapsible groups above the tabs", o["ed_card_groups"], [
+        ["layout_group", "Layout", True, ["layout", "transparent", "width", "height"]],
+        ["rings_group", "Rings", True, ["size", "ring_width", "sweep", "zero", "terminator", "color"]],
+        ["text_group", "Text", True, ["text_position", "icon_position", "value", "inside"]],
+        ["interactions_group", "Interactions", True, ["tap_action"]],
+    ])
+    t("a ring has its entity, name and icon, then groups", [o["ed_ring_top"], o["ed_ring_groups"]], [["entity", "name", "icon"], [
+        ["scale_group", "Scale", True, ["min", "max", "unit", "decimals"]],
+        ["appearance_group", "Appearance", True, ["color", "sweep", "zero", "terminator"]],
+        ["interactions_group", "Interactions", True, ["tap_action"]],
+    ]])
+    t("card data leaves the rings out", o["ed_card_data"], {"layout": "horizontal"})
+    t("one numbered tab per ring, the first shown", [o["ed_tabs"], o["ed_ring_data"]], [["1", "2"], {"entity": "sensor.p"}])
+    t("selecting a tab shows that ring", o["ed_second"], ["2", {"entity": "sensor.f", "name": "Flow"}])
+    t("editor labels", o["ed_labels"], ["Entity", "Ring width", "Zero point (degrees from the top)", "No card background", "Ring group"])
+    t("editor help text, different for card and ring overrides", o["ed_help"], [True, True, True, True])
+    t("a top-level entity is shown as one ring", o["ed_entity_shortcut"], [["1"], {"entity": "sensor.p"}])
+    t("card change keeps the rings, drops empties", o["ed_card_change"], {"layout": "horizontal", "size": 70, "rings": [{"entity": "sensor.p"}]})
+    t("card change keeps a top-level entity", o["ed_card_keeps_entity"], {"transparent": False, "entity": "sensor.p"})
+    t("card change keeps options the form does not show", o["ed_card_keeps_unknown"], {"color": "red", "size": 70, "rings": [{"entity": "sensor.p"}]})
+    t("ring change on the selected tab, empties dropped", o["ed_ring_change"], {"layout": "horizontal", "rings": [{"entity": "sensor.p"}, {"entity": "sensor.f", "name": "Flow", "max": 20}]})
+    t("editing the entity shortcut turns it into rings", o["ed_ring_from_entity"], {"layout": "horizontal", "rings": [{"entity": "sensor.p", "name": "P"}]})
+    t("the plus tab adds a ring and selects it", o["ed_add"], [{"rings": [{"entity": "sensor.p"}, {"entity": ""}]}, ["1", "2"], "2", {"entity": ""}])
+    t("add from the entity shortcut", o["ed_add_from_entity"], [{"layout": "horizontal", "rings": [{"entity": "sensor.p"}, {"entity": ""}]}, ["1", "2"]])
+    t("add to an empty card", o["ed_add_empty"], [[True, False], {"rings": [{"entity": ""}]}, ["1"], False])
+    t("delete the selected ring and select the one before", o["ed_delete"], [{"rings": [{"entity": "sensor.p"}, {"entity": "sensor.g"}]}, ["1", "2"], "1", {"entity": "sensor.p"}])
+    t("deleting the last ring leaves the empty state", o["ed_delete_last"], [{"rings": []}, [], True])
+    t("move before and after keeps the ring selected", o["ed_move"], [[["sensor.f", "sensor.p", "sensor.g"], "1"], ["sensor.p", "sensor.g", "sensor.f"], "3"])
+    t("move buttons are disabled at the ends", o["ed_move_ends"], [[True, False], [False, True]])
+    t("duplicate puts a copy after and selects it", o["ed_copy"], [[{"entity": "sensor.p", "name": "A"}, {"entity": "sensor.p", "name": "A"}, {"entity": "sensor.f"}], "2"])
+    t("hass reaches both forms", o["ed_hass"], [{"x": 1}, {"x": 1}])
+    t("an update keeps the form and refreshes its data", o["ed_keeps_form"], [True, {"entity": "sensor.p", "name": "x"}])
+    t("no config: no tabs, no ring form", o["ed_stub"], [[], True])
+    t("the selected tab is clamped when rings go away", o["ed_clamp"], ["1", {"entity": "a.b"}])
+    t("preview enabled", o["preview"], True)
+    t("preview uses one numeric sensor, preferring %", [o["stubs"]["pct"], o["stubs"]["num"], o["stubs"]["none"], o["stubs"]["nohass"]], [
+        {"rings": [{"entity": "sensor.b"}]}, {"rings": [{"entity": "sensor.a"}]}, {"rings": [{"entity": "sensor.example"}]}, {"rings": [{"entity": "sensor.example"}]}])
     t("no page errors", errors, [])
     print("ALL PASS" if all(results) else "FAILURES")
     return 0 if all(results) else 1

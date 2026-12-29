@@ -97,6 +97,10 @@ rings:
   - sensor.flo_shutoff_water_flow_rate
 ```
 
+## Visual editor
+
+The card options are above the tabs, in collapsible groups: Layout, Rings (the defaults for every ring), Text and Interactions. Each ring has its own numbered tab, with buttons to move it before or after, duplicate it and delete it, and a plus tab to add one. A ring tab has the entity, name and icon, then Scale (`min`, `max`, `unit`, `decimals`), Appearance (`color`, `sweep`, `zero`, `terminator`, which override the card's) and Interactions (`tap_action`). A card written with a single `entity` shows as one ring, and is saved as a `rings` list once you edit it. An empty `name` or `unit` is removed in the editor, so hiding the label or the unit is YAML. The card has a live preview in the card picker, using one numeric sensor.
+
 ## Theme variables
 
 `--ring-card-ring-color` (then `--state-sensor-active-color`, then
