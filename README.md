@@ -103,11 +103,7 @@ The card options are above the tabs, in collapsible groups: Layout, Rings (the d
 
 ## Theme variables
 
-`--ring-card-ring-color` (then `--state-sensor-active-color`, then
-`--primary-color`), `--ring-card-track-color` (then `--glass-tile-background`),
-`--ring-card-background` (used when `transparent: false`),
-`--ring-card-label-size` (11px), `--ring-card-value-size` (28px),
-`--ring-card-unit-size` (12px) and `--ring-card-gap` (16px, between rings).
+Ring color, track color, background, text sizes and the gap between rings are CSS variables. They are listed with their defaults in [THEME_VARIABLES.md](THEME_VARIABLES.md).
 
 ## Not built yet
 
