@@ -243,7 +243,7 @@ class RingCard extends HTMLElement {
         .rings{display:flex;flex-direction:${c.layout === "horizontal" ? "row" : "column"};gap:var(--ring-card-gap,16px);padding:12px 16px;${
           c.layout === "horizontal" ? "justify-content:space-around;" : ""
         }}
-        .item{--rc-track:var(--ring-card-track-color, var(--glass-tile-background, rgba(127,127,127,.25)));display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+        .item{--rc-track:var(--ring-card-track-color, var(--ha-color-fill-neutral-normal-resting, rgba(127,127,127,.25)));display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
         .item.h{justify-content:space-between}
         .item.v{flex-direction:column;text-align:center;gap:6px}
         .item.tp-right .text{text-align:right;align-items:flex-end}

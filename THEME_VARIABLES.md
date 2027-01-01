@@ -5,7 +5,7 @@ Set these in a theme (under the theme's name in `themes.yaml`) or with card-mod.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `--ring-card-ring-color` | `--state-sensor-active-color`, then `--primary-color` | Color of a ring's arc. A ring's own `color` option wins. |
-| `--ring-card-track-color` | `--glass-tile-background` if your theme sets it, else `rgba(127, 127, 127, 0.25)` | Color of the empty part (track) of a ring. `--glass-tile-background` is an older variable name that current themes no longer define. |
+| `--ring-card-track-color` | `--ha-color-fill-neutral-normal-resting`, else `rgba(127, 127, 127, 0.25)` | Color of the empty part (track) of a ring. |
 | `--ring-card-background` | `--ha-card-background`, then `--card-background-color` | Background of the card when `transparent` is `false`. |
 | `--ring-card-gap` | `16px` | Space between rings. |
 | `--ring-card-label-size` | `11px` | Font size of a ring's label (its name). |
